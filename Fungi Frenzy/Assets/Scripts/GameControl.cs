@@ -181,6 +181,30 @@ public class GameControl : MonoBehaviour
         return  p>= 50.0/400.0 * board.Length ? 12: (p>= 37.0/400.0 * board.Length ? 7: 0);
     }
 
+    private List<int> WeakestPlayerTiles()
+    {
+        int[][] scores = ScoreCount();
+        int lowest = int.MaxValue;
+        for (int p = 0; p < scores.Length; p++)
+        {
+            if (!DeadPlayerList[p])
+            {
+                lowest = Mathf.Min(lowest, scores[p][0] - scores[p][1]);
+            }
+        }
+        List<int> tiles = new();
+        for (int i = 0; i < board.Length; i++)
+        {
+            int owner = board[i].occupiedBy - 1;
+            if (owner >= 0 && !DeadPlayerList[owner] && scores[owner][0] - scores[owner][1] == lowest
+                && board[i].powerUp == 0 && !board[i].hasPlayerOn)
+            {
+                tiles.Add(i);
+            }
+        }
+        return tiles;
+    }
+
     void ReplenishPowerUps()
     {
         int chanceFactor = board.Length;
@@ -190,13 +214,22 @@ public class GameControl : MonoBehaviour
         int probabilityDonating = (int) (12 / sigmoidReciprocal - 6) + probabilityStealing;
         int probabilityClaiming = (int) (60 / sigmoidReciprocal - 30) + probabilityDonating;
         int counter = toFill;
+        List<int> weakestTiles = probabilitySuper > 0 ? WeakestPlayerTiles() : null;
         while (counter > 0 && chanceFactor>=0)
         {
             chanceFactor--;
             int i = Random.Range(0, board.Length);
-            if (board[i].occupiedBy == 0)
+            int rand = Random.Range(1, 101);
+            if (rand <= probabilitySuper)
             {
-                int rand=Random.Range(1, 101);
+                if (weakestTiles.Count == 0)
+                {
+                    continue;
+                }
+                i = weakestTiles[Random.Range(0, weakestTiles.Count)];
+            }
+            if (board[i].occupiedBy == 0 || rand <= probabilitySuper)
+            {
                 if(rand<=probabilitySuper)
                 {
                     board[i].powerUp = Random.Range(0, 2)==0 ? 5: 6;
